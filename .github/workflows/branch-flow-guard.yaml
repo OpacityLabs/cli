@@ -1,0 +1,92 @@
+name: Branch flow guard
+# This repository has one branch, main. Feature branches open reviewed pull
+# requests directly into main, so main is the first hop.
+#
+#   * The branch must name a real Linear issue, use nolinear/<reason> with a
+#     pull request description, or come from Dependabot
+#   * An image-updater pull request (author opacity-image-updater[bot], branch
+#     image-updater-argo-cd-*) needs no Linear issue
+#   * An allowlist updater pull request (author opacitybot, branch allowlist/*)
+#     needs no Linear issue
+#
+# There is no dev or staging branch in use. A pull request into staging is
+# refused. staging-test never runs. The repository variable REQUIRE_STAGING_TEST
+# stays unset.
+#
+# The GitHub Linear app only links a branch. LINEAR_API_KEY is what lets this
+# job ask Linear whether that issue exists. A missing secret fails closed.
+# The value is the key itself. Linear personal API keys are not Bearer tokens.
+#
+# A back-merge needs no ticket. The pull request that landed the change
+# already carried one.
+#
+# staging-test runs only when the head branch is staging and the repository
+# variable REQUIRE_STAGING_TEST is true. A skipped job satisfies a required
+# check. The head branch of a pull request never changes and the variable is
+# read when the job starts, so neither condition goes stale on a rerun. The
+# base branch can change (retarget), so the script reads it live. The record
+# has to name the current head SHA, so a later commit invalidates it. edited is
+# listed so updating the description runs the check again.
+#
+# The jobs run as pull_request_target. That event runs in the context of the
+# repository default branch, so this file and the script it checks out both
+# come from there. A pull request cannot replace the check with one that skips
+# the record. Both jobs read the pull request from the GitHub API before
+# choosing a rule: base branch, head branch, head SHA, author, and description.
+# The author fills the staging record in the description. This check only
+# reads it.
+#
+# The org ruleset Branch Flow Guard Status Check decides which jobs are
+# required. This file has to be on the default branch before that ruleset
+# includes the repository.
+#
+# Emergency: a repo admin may temporarily make the check non-required.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+    branches:
+      - main
+      - staging
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the guard script from the default branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Enforce the change record on main
+        env:
+          MODE: guard
+          FLOW: main
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 .github/scripts/branch_flow_guard.py
+
+  staging-test:
+    if: github.event.pull_request.head.ref == 'staging' && vars.REQUIRE_STAGING_TEST == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the guard script from the default branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Record the staging test
+        env:
+          MODE: staging-test
+          REQUIRE_STAGING_TEST: ${{ vars.REQUIRE_STAGING_TEST }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 .github/scripts/branch_flow_guard.py
