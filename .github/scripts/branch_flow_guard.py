@@ -365,7 +365,8 @@ OTHER_LABEL = re.compile(
     r"^[ \t>*_`-]*(?:" + "|".join(re.escape(label) for label in LABELS) + r")[ \t*_`]*:",
     re.IGNORECASE,
 )
-CHECKBOX_LINE = re.compile(r"^[ \t]*[-*][ \t]+\[[ xX]\]")
+# Task list markers are -, *, +, and an ordered marker such as "1." or "1)".
+CHECKBOX_LINE = re.compile(r"^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\]")
 
 
 def field_value(body, label):
