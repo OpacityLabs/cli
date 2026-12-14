@@ -208,7 +208,9 @@ def change_record(body):
     untouched template is not empty after strip(), and it must not pass the
     no-ticket path on its own.
     """
-    text = re.sub(r"<!--.*?-->", "", body or "", flags=re.DOTALL)
+    # An unclosed comment hides the rest of the rendered description, so
+    # it runs to the closing delimiter or to the end of the body.
+    text = re.sub(r"<!--.*?(?:-->|\Z)", "", body or "", flags=re.DOTALL)
     kept = [line for line in text.splitlines() if not CHECKBOX_LINE.match(line)]
     return "\n".join(kept).strip()
 
