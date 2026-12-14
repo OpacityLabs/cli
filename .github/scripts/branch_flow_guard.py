@@ -201,6 +201,18 @@ IMAGE_UPDATER_AUTHORS = ("opacity-image-updater[bot]",)
 ALLOWLIST_UPDATER_AUTHORS = ("opacitybot",)
 
 
+def change_record(body):
+    """Text in the description that is not pull request template boilerplate.
+
+    Checkbox lines and HTML comments are the template, not the change. An
+    untouched template is not empty after strip(), and it must not pass the
+    no-ticket path on its own.
+    """
+    text = re.sub(r"<!--.*?-->", "", body or "", flags=re.DOTALL)
+    kept = [line for line in text.splitlines() if not CHECKBOX_LINE.match(line)]
+    return "\n".join(kept).strip()
+
+
 def check_first_hop(base, head, body, api_key, lookup, author="", branch_lookup=None):
     if branch_lookup is None:
         branch_lookup = linear_branch_lookup
@@ -228,7 +240,7 @@ def check_first_hop(base, head, body, api_key, lookup, author="", branch_lookup=
                 file=sys.stderr,
             )
             return 1
-        if not body.strip():
+        if not change_record(body):
             print(
                 "::error::nolinear/ branches are the no-ticket path, so the pull request description is the change record. Describe what this change is and why.",
                 file=sys.stderr,
