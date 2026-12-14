@@ -9,9 +9,9 @@ name: Branch flow guard
 #   * An allowlist updater pull request (author opacitybot, branch allowlist/*)
 #     needs no Linear issue
 #
-# There is no dev or staging branch in use. A pull request into staging is
-# refused. staging-test never runs. The repository variable REQUIRE_STAGING_TEST
-# stays unset.
+# There is no dev or staging branch. This workflow runs only for pull requests
+# into main. The staging-test job stays so the required check can report
+# skipped. It does not run, and REQUIRE_STAGING_TEST stays unset.
 #
 # The GitHub Linear app only links a branch. LINEAR_API_KEY is what lets this
 # job ask Linear whether that issue exists. A missing secret fails closed.
@@ -46,7 +46,6 @@ on:
     types: [opened, synchronize, reopened, edited]
     branches:
       - main
-      - staging
 
 permissions:
   contents: read
